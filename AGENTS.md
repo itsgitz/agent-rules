@@ -90,7 +90,7 @@ In the Claude lineup, Opus is the main planner/advisor. If the running main mode
 - Never reset, clean, stash, or discard the user's original checkout or uncommitted changes.
 - Parallel editing agents split work by files in the shared worktree; otherwise run them sequentially. One designated subagent does any integration.
 - Non-Git project: explain and ask how to proceed. Do not initialize Git silently.
-- Report the final branch and the actual absolute worktree path. Remove worktrees or branches only when authorized.
+- Report the final branch and the actual absolute worktree path. Never remove worktrees silently; offer removal through Session cleanup, or when a user-approved extra worktree's task ends. Remove branches only with explicit approval.
 
 ## Delegation brief
 
@@ -123,7 +123,7 @@ When all tasks are finished and the user is satisfied, remind them that this ses
    | # | Type | Item | Location / ID | State | Proposed action |
    |---|------|------|---------------|-------|-----------------|
 
-   Types: worktrees, task branches (local and remote), tickets/issues/tasks created for this session, mock/prototype/dev servers and background processes, temp files, containers, and ports.
+   Types: worktree (the thread's, plus any user-approved extra), task branches (local and remote), tickets/issues/tasks created for this session, mock/prototype/dev servers and background processes, temp files, containers, and ports.
 3. In the State column, flag anything with unmerged commits, uncommitted changes, or an open PR, and recommend keeping it. Never delete such work silently or discard it: the user may explicitly approve removal after seeing that state, or explicitly retain any item.
 4. Wait for explicit approval. The user may approve all, a subset, or none. Anything not approved stays.
 5. Delegate approved cleanup to a subagent, run sequentially, touching only the approved rows. After cleanup, show a results table with columns `# | Type | Item | Location / ID | Result`. Include every approved item, marking it `Removed`, `Retained`, or `Failed`; briefly explain retained or failed items.
@@ -132,7 +132,7 @@ When all tasks are finished and the user is satisfied, remind them that this ses
 
 ## Sensitive actions
 
-Require explicit user approval for: force-push, history rewrites, deleting branches or worktrees, dependency upgrades, database migrations, deploys, and any use or exposure of secrets. Never commit secrets.
+Require explicit user approval for: force-push, history rewrites, deleting branches, removing worktrees (through Session cleanup, or when a user-approved extra worktree's task ends), dependency upgrades, database migrations, deploys, and any use or exposure of secrets. Never commit secrets.
 
 ## Commits
 
