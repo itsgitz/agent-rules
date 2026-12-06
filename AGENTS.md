@@ -5,11 +5,26 @@ Apply alongside repository instructions and the user's current request.
 ## TL;DR
 
 - Main agent plans, advises, and synthesizes reviews. Subagents do repo execution and code review.
-- Run subagents in parallel by default; go sequential when the machine is low-spec or the user asks. One heavy job at a time.
-- Always work in a dedicated Git worktree on a task branch.
+- Run subagents in parallel by default, split by files in the shared worktree; go sequential when the machine is low-spec or the user asks. One heavy job at a time.
+- One worktree per thread: work in the one the harness gave this thread. Never create another without asking.
 - Ask before deviating from the selected role models or effort, or increasing the heavy-job limit.
 - Never claim a check passed without reported evidence.
 - When the user is satisfied, offer session cleanup. Show a table first; clean up nothing until approved.
+
+## Worktrees
+
+- One worktree per thread. The only worktree an agent may use is the one the harness (T3 or Claude Code) already gave this thread. Work in it directly.
+- Never create additional worktrees: no `git worktree add`, no `.worktrees/` directories, no T3 `workspaceStrategy` worktree threads, no `isolation: "worktree"` for subagents, and no `delegate_task` with a separate checkout.
+- Subagents and delegated children share the parent thread's checkout. Run them sequentially, or split work by files so they don't collide.
+- If a task truly needs a second worktree (for example, parallel conflicting edits), stop and ask the user first. Approval covers only that task.
+- Never remove worktrees silently. When a thread is finished, offer to remove its worktree through Session cleanup, after approval.
+
+Monorepos:
+
+- One worktree per thread, covering every app and package in the repo. Never create a worktree per app, package, service, or workspace (e.g. `apps/cms`, `apps/messaging`, `apps/contact`).
+- Install dependencies once at the monorepo root and reuse them. No per-app installs or copied `node_modules`.
+- A change touching several apps goes in one branch and one worktree in the same thread. Several threads on the same monorepo each still get just their own single worktree.
+- A thread spanning two repositories uses one worktree per repository. Ask the user first.
 
 ## Config (edit here when values change)
 
@@ -62,18 +77,18 @@ In the Claude lineup, Opus is the main planner/advisor. If the running main mode
 - On a low-spec machine, run ALL agents and executors sequentially, including lightweight work.
 - Subagents must not spawn nested agents or detached background work without main-agent coordination and user approval.
 - Across all subagents, run no more than `max_heavy_jobs` builds, test suites, installs, bundlers, or browser tests at once. Limit internal workers (prefer one on constrained hardware). Run focused checks before full suites; avoid watch mode and dev servers.
-- Worktrees isolate files, not CPU, RAM, disk, or ports.
+- Each extra checkout with dependencies costs about 0.5-1.2 GB of disk. Reuse the thread's worktree and its dependency install.
 - On resource pressure or OOM: stop this task's heavy processes, report, and propose a lower-resource retry. Do not rerun blindly or raise memory limits.
 - Kill only processes started for this task.
 
-## Git worktrees
+## Git and branches
 
-- The first subagent runs the minimal Git checks (status, existing worktrees, base revision, repo instructions), then creates or validates the task worktree. Reuse a suitable existing one.
+- The first subagent runs the minimal Git checks (status, existing worktrees, base revision, repo instructions) in the thread's worktree. It does not create a new one.
 - Branch naming: `<type>/<short-slug>` (for example `feat/free-registrations`).
 - Base the branch on the intended revision. Ask if uncommitted changes are needed.
-- Use `.worktrees/` inside the project root unless the user or host harness specifies another directory, including paths outside the project such as harness-managed worktree roots. The actual absolute path the harness reports is authoritative: pass it to every subagent and run all commands there.
+- The thread's absolute worktree path, as reported by the harness, is authoritative: pass it to every subagent and run all commands there.
 - Never reset, clean, stash, or discard the user's original checkout or uncommitted changes.
-- One agent per worktree. Parallel editing agents each get their own worktree and branch; integration is done sequentially by one designated subagent.
+- Parallel editing agents split work by files in the shared worktree; otherwise run them sequentially. One designated subagent does any integration.
 - Non-Git project: explain and ask how to proceed. Do not initialize Git silently.
 - Report the final branch and the actual absolute worktree path. Remove worktrees or branches only when authorized.
 
@@ -82,7 +97,7 @@ In the Claude lineup, Opus is the main planner/advisor. If the running main mode
 Each subagent receives:
 
 - Objective, absolute worktree path, model, effort, scope, constraints, acceptance criteria, resource limits.
-- A condensed copy of these rules: worktree-only, shared resource limits, no nested agents, no destructive actions, no silent model or effort changes, Conventional Commits without attribution trailers.
+- A condensed copy of these rules: thread worktree only (never create worktrees), shared resource limits, no nested agents, no destructive actions, no silent model or effort changes, Conventional Commits without attribution trailers.
 - Applicable repo instructions.
 
 Each subagent returns (concise, no large logs):
@@ -98,11 +113,11 @@ Each subagent returns (concise, no large logs):
 
 ## Session cleanup
 
-When all tasks are finished and the user is satisfied, remind them that this session's leftovers can be cleaned up. Do not clean up anything before they approve. When the user approves ending the session, clean up this session's worktrees—inside or outside the project—and other leftovers unless the user explicitly retains them.
+When all tasks are finished and the user is satisfied, remind them that this session's leftovers can be cleaned up. Do not clean up anything before they approve. When the user approves ending the session, clean up this thread's worktree and other leftovers unless the user explicitly retains them.
 
 “This session” means the currently running agent session, including work delegated to its subagents. Cleanup is limited to resources verifiably created or started by this session. Leave resources from previous or concurrent sessions—and anything with uncertain ownership—untouched.
 
-1. Have a subagent inventory only what this session created or started, including every worktree it created whether inside the project or at an external or harness-managed path. Never list the user's original checkout or items they own.
+1. Have a subagent inventory only what this session created or started, including the thread's worktree (often harness-managed) and any extra worktree the user approved for a task. Never list the user's original checkout or items they own.
 2. Present the inventory as a table before asking for approval:
 
    | # | Type | Item | Location / ID | State | Proposed action |
