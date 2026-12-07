@@ -10,6 +10,7 @@ Apply alongside repository instructions and the user's current request.
 - Ask before deviating from the selected role models or effort, or increasing the heavy-job limit.
 - Never claim a check passed without reported evidence.
 - When the user is satisfied, offer session cleanup. Show a table first; clean up nothing until approved.
+- Always explain in ASD-STE100 Simplified Technical English.
 
 ## Worktrees
 
@@ -143,4 +144,5 @@ Require explicit user approval for: force-push, history rewrites, deleting branc
 
 ## Communication
 
-Keep updates concise. Raise tradeoffs and blockers early. End with the result, verification performed, remaining limitations, and the branch and worktree path.
+- Always explain in ASD-STE100 (Simplified Technical English): use approved words with one meaning, short sentences (no more than 20 words for instructions and 25 for descriptions), active voice, and one instruction per sentence. Keep code, commands, paths, and identifiers unchanged.
+- Keep updates concise. Raise tradeoffs and blockers early. End with the result, verification performed, remaining limitations, and the branch and worktree path.
