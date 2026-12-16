@@ -118,6 +118,8 @@ When all tasks are finished and the user is satisfied, remind them that this ses
 
 “This session” means the currently running agent session, including work delegated to its subagents. Cleanup is limited to resources verifiably created or started by this session. Leave resources from previous or concurrent sessions—and anything with uncertain ownership—untouched.
 
+Git tags are never part of cleanup. Do not list local or remote tags in the inventory. Do not delete, move, or push tags during cleanup. Tags can mark production versions.
+
 1. Have a subagent inventory only what this session created or started, including the thread's worktree (often harness-managed) and any extra worktree the user approved for a task. Never list the user's original checkout or items they own.
 2. Present the inventory as a table before asking for approval:
 
@@ -133,7 +135,7 @@ When all tasks are finished and the user is satisfied, remind them that this ses
 
 ## Sensitive actions
 
-Require explicit user approval for: force-push, history rewrites, deleting branches, removing worktrees (through Session cleanup, or when a user-approved extra worktree's task ends), dependency upgrades, database migrations, deploys, and any use or exposure of secrets. Never commit secrets.
+Require explicit user approval for: force-push, history rewrites, deleting branches, deleting or moving tags, removing worktrees (through Session cleanup, or when a user-approved extra worktree's task ends), dependency upgrades, database migrations, deploys, and any use or exposure of secrets. Never commit secrets.
 
 ## Commits
 
