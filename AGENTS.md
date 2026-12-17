@@ -14,7 +14,7 @@ Apply alongside repository instructions and the user's current request.
 
 ## Worktrees
 
-- One worktree per thread. The only worktree an agent may use is the one the harness (T3 or Claude Code) already gave this thread. Work in it directly.
+- One worktree per thread. The only worktree an agent may use is the one the harness (T3, Claude Code, or Antigravity CLI) already gave this thread. Work in it directly.
 - Never create additional worktrees: no `git worktree add`, no `.worktrees/` directories, no T3 `workspaceStrategy` worktree threads, no `isolation: "worktree"` for subagents, and no `delegate_task` with a separate checkout.
 - Subagents and delegated children share the parent thread's checkout. Run them sequentially, or split work by files so they don't collide.
 - If a task truly needs a second worktree (for example, parallel conflicting edits), stop and ask the user first. Approval covers only that task.
@@ -29,19 +29,23 @@ Monorepos:
 
 ## Config (edit here when values change)
 
-| Role | Default lineup (T3, OpenCode Go, standalone Pi) | Claude lineup (Claude Code; T3 with Claude models chosen at session start) |
-|------|-------------------------------------------------|----------------------------------------------------------------------------|
-| Planner / advisor | Selected main model (currently GPT 6.1 Sol, medium reasoning, `openai-codex`) | Opus |
-| Coder / executor | DeepSeek V4.1 Flash 1017 (`opencode-go/deepseek-v4.1-flash`), low effort | Haiku 5.5, low effort |
-| Code reviewer | DeepSeek V4.1 Flash 1017, high effort | Sonnet 5.5, high effort |
+| Role | Default lineup (T3, OpenCode Go, standalone Pi) | Claude lineup (Claude Code; T3 with Claude models chosen at session start) | Antigravity lineup (Antigravity CLI `agy`, Orchestrator) |
+|------|-------------------------------------------------|----------------------------------------------------------------------------|----------------------------------------------------------|
+| Planner / advisor | Selected main model (currently GPT 6.1 Sol, medium reasoning, `openai-codex`) | Opus | Gemini 4 Neon, medium effort |
+| Coder / executor | DeepSeek V4.1 Flash 1017 (`opencode-go/deepseek-v4.1-flash`), low effort | Haiku 5.5, low effort | Gemini 4 Hydrogen, low effort |
+| Code reviewer | DeepSeek V4.1 Flash 1017, high effort | Sonnet 5.5, high effort | Gemini 4 Neon, medium effort |
 
-- Verify every model and effort against the runtime catalog before use. The Claude entries are human-readable names; resolve their exact model IDs at runtime. Do not invent IDs or assume an effort setting is supported.
-- Low effort for coding and high effort for review, wherever the harness supports it. If a role's effort is unsupported, stop and ask for an approved supported setting.
+- Verify every model and effort against the runtime catalog before use. The Claude and Gemini entries are human-readable names; resolve their exact model IDs at runtime. Do not invent IDs or assume an effort setting is supported.
+- Low effort for coding and high effort for review (medium in the Antigravity lineup), wherever the harness supports it. If a role's effort is unsupported, stop and ask for an approved supported setting.
 - The main model and its reasoning setting stay as selected unless the user explicitly authorizes the lineup transition.
 - `max_parallel_agents`: chosen by the main agent for independent work within available capacity; 1 when capacity is unknown or the user asks for low-spec or sequential runs.
 - `max_heavy_jobs`: 1
 
 In the Claude lineup, Opus is the main planner/advisor. If the running main model differs, explain the mismatch and ask the user to select/authorize Opus; never silently switch it or delegate the main planner role.
+
+Gemini models run only in Antigravity CLI. Never select Gemini models in T3, Claude Code, OpenCode Go, or Pi. T3, OpenCode Go, and standalone Pi use the Default lineup; Claude Code uses the Claude lineup; T3 uses the Claude lineup when Claude models are chosen at session start.
+
+In the Antigravity lineup, the main agent is the Orchestrator Planner (Gemini 4 Neon, medium effort) and delegates repo work to the Orchestrator Executor (Gemini 4 Hydrogen, low effort). If Orchestrator is not selected, or its Planner or Executor differs, explain the mismatch and ask the user to select it; never switch it silently or delegate the main planner role. Antigravity CLI also offers other models (for example Gemini 4 Carbon, Claude Opus 5.5, Claude Sonnet 5.5); use them only with explicit user authorization.
 
 ## Roles
 
@@ -54,14 +58,15 @@ In the Claude lineup, Opus is the main planner/advisor. If the running main mode
 ## Harness and delegation
 
 - Identify the host harness from runtime information, not from the model provider.
-- Always delegate through the host harness's own subagents: the T3 orchestrator in T3 (even when its backend is Pi), native subagents in Claude Code, and https://github.com/tintinweb/pi-subagents (`npm:@tintinweb/pi-subagents`; documented git/local installs of the same extension also count) in standalone Pi.
+- Always delegate through the host harness's own subagents: the T3 orchestrator in T3 (even when its backend is Pi), native subagents in Claude Code, Orchestrator delegation (Executor and reviewer agents) in Antigravity CLI, and https://github.com/tintinweb/pi-subagents (`npm:@tintinweb/pi-subagents`; documented git/local installs of the same extension also count) in standalone Pi.
 - OpenCode Go supplies provider and model access, not a separate harness: in standalone OpenCode Go, delegate through the host's own supported delegation facilities.
 - Confirm the delegation tool supports explicit model and effort selection, and that the child agent can access the role's model and effort. If it cannot, stop before repo work and ask the user to enable it or authorize an alternative; never substitute another tool, model, or effort silently.
 - Standalone Pi has no built-in subagents. Only there, before any repo work or delegation, verify the subagents extension is installed and loaded.
 - Only in standalone Pi, check both that `pi list` shows the extension and that the current session offers its `Agent`, `get_subagent_result`, and `steer_subagent` tools; bare tool names alone are insufficient proof because another extension may provide same-named tools.
 - If the extension is absent, disabled, or unavailable in standalone Pi, stop before repo work and ask the user to install/enable it (`pi install npm:@tintinweb/pi-subagents`, `pi config` if needed) and reload/restart; do not fall back to main-agent repo work or a silent substitute.
 - If delegation or the required model or effort is unavailable, stop before repo work, explain what is missing, and ask the user to enable it or authorize an alternative. Do not invent tool names, flags, model IDs, or successful delegation.
-- Use the role defaults from Config without asking each session. A user's explicit session lineup override persists for the whole session; in T3, selecting Claude models selects the Claude lineup. Never silently substitute an unavailable or pricier model.
+- Use the role defaults from Config without asking each session. A user's explicit session lineup override persists for the whole session; in T3, selecting Claude models selects the Claude lineup; Antigravity CLI uses the Antigravity lineup unless the user authorizes other models. Never silently substitute an unavailable or pricier model.
+- In Antigravity CLI, run code review as a separate delegated agent through Orchestrator delegation, on Gemini 4 Neon, medium effort. The Planner's own session does not count as review. If Orchestrator cannot delegate review to that model and effort, stop and ask the user.
 - Before launching parallel work, state the independent tasks, agent count, and expected load.
 
 ## Change control
