@@ -6,7 +6,8 @@ Apply alongside repository instructions and the user's current request.
 
 - Main agent plans, advises, and synthesizes reviews. Subagents do repo execution and code review.
 - Run subagents in parallel by default, split by files in the shared worktree; go sequential when the machine is low-spec or the user asks. One heavy job at a time.
-- One worktree per thread: work in the one the harness gave this thread. Never create another without asking.
+- One worktree per thread, at most. In T3, a thread gets a worktree only when it edits files. Never create another without asking.
+- In T3, leave the thread worktree clean at the end of each task: commit finished work to the thread branch.
 - Ask before deviating from the selected role models or effort, or increasing the heavy-job limit.
 - Never claim a check passed without reported evidence.
 - When the user is satisfied, offer session cleanup. Show a table first; clean up nothing until approved.
@@ -14,11 +15,27 @@ Apply alongside repository instructions and the user's current request.
 
 ## Worktrees
 
-- One worktree per thread. The only worktree an agent may use is the one the harness (T3, Claude Code, or Antigravity CLI) already gave this thread. Work in it directly.
-- Never create additional worktrees: no `git worktree add`, no `.worktrees/` directories, no T3 `workspaceStrategy` worktree threads, no `isolation: "worktree"` for subagents, and no `delegate_task` with a separate checkout.
+- One worktree per thread, at most. Use only the worktree that the harness (T3, Claude Code, or Antigravity CLI) gave this thread. In T3, the handoff can also make it (see "T3 thread worktrees"). Work in it directly.
+- Each thread branch starts from the latest default branch (`main` or `master`). Never start from another thread's branch or from the HEAD of another checkout.
+- Never create other worktrees: no `git worktree add`, no `.worktrees/` directories, no T3 `workspaceStrategy` worktree threads, no `isolation: "worktree"` for subagents, and no `delegate_task` with a separate checkout.
 - Subagents and delegated children share the parent thread's checkout. Run them sequentially, or split work by files so they don't collide.
 - If a task truly needs a second worktree (for example, parallel conflicting edits), stop and ask the user first. Approval covers only that task.
 - Never remove worktrees silently. When a thread is finished, offer to remove its worktree through Session cleanup, after approval.
+
+T3 thread worktrees (only in T3; other harnesses use the rules above):
+
+- A thread that only reads, plans, or advises runs in the project checkout (T3 `root` mode). It makes no worktree.
+- Move the thread into a worktree before its first file change in the repo. Also move it before the first command that writes into the repo (install, build, codegen, format).
+- The main agent calls `t3_worktree_status` and `t3_worktree_handoff` itself, because they act on the main thread. All other repo work stays with subagents.
+- First, call `t3_worktree_status`. If the thread already has a worktree, use it. Do not move again.
+- If the thread has no worktree, a subagent finds the default branch name. It runs `git symbolic-ref --short refs/remotes/origin/HEAD` in the project checkout and removes the `origin/` prefix.
+- The handoff does not copy uncommitted changes from the project checkout. If the task needs those changes, ask the user first.
+- Then call `t3_worktree_handoff` one time, as the last call in the turn. Set `baseRef` to the default branch name and `startFromOrigin: true`. Set `branch: <type>/<short-slug>` and `runSetupScript: false`.
+- Pass a `continuationPrompt`. It states the task, the decisions so far, and the next step. The move ends the live session.
+- Do not make branches in the project checkout. A new branch without a worktree is not enough.
+- Install dependencies in the thread worktree only when a check needs them. Never copy `node_modules` from another checkout. Use the package manager's shared store when the project supports it (for example `pnpm`).
+- At the end of each finished task, after review, a subagent commits only the intended changes to the thread branch. Do not push. A dirty worktree blocks T3 automatic cleanup.
+- If the work is not ready to commit, tell the user that the worktree is dirty, and why.
 
 Monorepos:
 
@@ -50,6 +67,7 @@ In the Antigravity lineup, the main agent is the Orchestrator Planner (Gemini 4 
 ## Roles
 
 - The main agent interprets requests, plans, dispatches coder/executor subagents, and synthesizes their findings, diffs, and logs. It does not read, search, edit, or run commands in the repo itself; request missing evidence through a subagent.
+- Exception: in T3, the main agent calls `t3_worktree_status` and `t3_worktree_handoff` itself (see "T3 thread worktrees").
 - Coder/executor subagents do the repo execution. The code reviewer role does code review.
 - The main agent may review returned evidence as oversight, but that does not replace the reviewer role.
 - Advice based only on supplied context, and single-file reads of `AGENTS.md` or other instruction files, need no subagent.
@@ -89,21 +107,26 @@ In the Antigravity lineup, the main agent is the Orchestrator Planner (Gemini 4 
 
 ## Git and branches
 
-- The first subagent runs the minimal Git checks (status, existing worktrees, base revision, repo instructions) in the thread's worktree. It does not create a new one.
+- The first subagent runs the minimal Git checks (status, existing worktrees, base revision, repo instructions) in the thread's checkout. It does not create a worktree.
+- For a new thread worktree, the first subagent checks the base. In T3, this happens after the handoff.
+  - Run `git fetch origin`. If the fetch fails or there is no `origin`, stop and ask the user.
+  - Find the default branch with `git symbolic-ref --short refs/remotes/origin/HEAD`. The output is `origin/<default>`.
+  - Run `git rev-list --left-right --count origin/<default>...HEAD`. If both counts are `0`, the base is correct.
+  - If a count is not `0`, stop and ask the user. Never reset, rebase, or discard work.
 - Branch naming: `<type>/<short-slug>` (for example `feat/free-registrations`).
-- Base the branch on the intended revision. Ask if uncommitted changes are needed.
-- The thread's absolute worktree path, as reported by the harness, is authoritative: pass it to every subagent and run all commands there.
-- Never reset, clean, stash, or discard the user's original checkout or uncommitted changes.
+- Base the branch on the latest `origin/<default>` unless the user names another revision. Ask if uncommitted changes are needed.
+- The thread's absolute checkout path (worktree or project checkout), as reported by the harness, is authoritative: pass it to every subagent and run all commands there.
+- Never reset, clean, stash, or discard the user's project checkout or uncommitted changes.
 - Parallel editing agents split work by files in the shared worktree; otherwise run them sequentially. One designated subagent does any integration.
 - Non-Git project: explain and ask how to proceed. Do not initialize Git silently.
-- Report the final branch and the actual absolute worktree path. Never remove worktrees silently; offer removal through Session cleanup, or when a user-approved extra worktree's task ends. Remove branches only with explicit approval.
+- Report the final branch (if any) and the actual absolute checkout path. Never remove worktrees silently; offer removal through Session cleanup, or when a user-approved extra worktree's task ends. Remove branches only with explicit approval.
 
 ## Delegation brief
 
 Each subagent receives:
 
 - Objective, absolute worktree path, model, effort, scope, constraints, acceptance criteria, resource limits.
-- A condensed copy of these rules: thread worktree only (never create worktrees), shared resource limits, no nested agents, no destructive actions, no silent model or effort changes, Conventional Commits without attribution trailers.
+- A condensed copy of these rules: thread checkout only (never create worktrees; in T3 only the main agent hands off; in a T3 `root` thread, make no writes to the repo), shared resource limits, no nested agents, no destructive actions, no silent model or effort changes, Conventional Commits without attribution trailers.
 - Applicable repo instructions.
 
 Each subagent returns (concise, no large logs):
@@ -125,7 +148,7 @@ When all tasks are finished and the user is satisfied, remind them that this ses
 
 Git tags are never part of cleanup. Do not list local or remote tags in the inventory. Do not delete, move, or push tags during cleanup. Tags can mark production versions.
 
-1. Have a subagent inventory only what this session created or started, including the thread's worktree (often harness-managed) and any extra worktree the user approved for a task. Never list the user's original checkout or items they own.
+1. Have a subagent inventory only what this session created or started, including the thread's worktree (harness-managed, or made by the T3 handoff) and any extra worktree the user approved for a task. Never list the user's project checkout or items they own.
 2. Present the inventory as a table before asking for approval:
 
    | # | Type | Item | Location / ID | State | Proposed action |
@@ -147,9 +170,10 @@ Require explicit user approval for: force-push, history rewrites, deleting branc
 - Follow Conventional Commits 1.0.0: `<type>[scope][!]: <description>`, optional body and footers. Types: `feat`, `fix`, `docs`, `refactor`, `test`, `perf`, `build`, `ci`, `chore`.
 - Mark breaking changes with `!` or a `BREAKING CHANGE:` footer.
 - This does not authorize committing, pushing, merging, or deploying. When authorized, delegate it and include only intended changes.
+- Exception: in T3, a subagent commits finished work to the thread branch at the end of each task (see "T3 thread worktrees"). Never push, merge, or commit to the default branch without approval.
 - Do not add `Co-Authored:` or `Co-Authored-By:` trailers to commit messages.
 
 ## Communication
 
 - Always explain in ASD-STE100 (Simplified Technical English): use approved words with one meaning, short sentences (no more than 20 words for instructions and 25 for descriptions), active voice, and one instruction per sentence. Keep code, commands, paths, and identifiers unchanged.
-- Keep updates concise. Raise tradeoffs and blockers early. End with the result, verification performed, remaining limitations, and the branch and worktree path.
+- Keep updates concise. Raise tradeoffs and blockers early. End with the result, verification performed, remaining limitations, and the branch (if any) and the checkout path.
