@@ -1,6 +1,6 @@
 # Agent Rules
 
-These terms define the checkouts, branches, and threads that the agent rules use. They name the objects that the worktree and T3 handoff rules refer to.
+These terms define the checkouts, branches, and threads that the agent rules use. They name the objects that the worktree rules refer to.
 
 ## Language
 
@@ -18,6 +18,3 @@ _Avoid_: Workspace
 
 **Thread branch**:
 The branch in a thread worktree. It starts from the latest default branch.
-
-**Handoff**:
-The move of a T3 thread from the project checkout into a new thread worktree.
