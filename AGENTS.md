@@ -33,23 +33,25 @@ Monorepos:
 
 ## Config (edit here when values change)
 
-| Role | Default lineup (T3, OpenCode Go, standalone Pi) | Claude lineup (Claude Code; T3 with Claude models chosen at session start) | Antigravity lineup (Antigravity CLI `agy`, Orchestrator) |
+| Role | Default lineup (T3, OpenCode Go, standalone Pi) | Claude lineup (Claude Code; T3 with Claude models chosen at session start) | Gemini lineup (T3 with Gemini models chosen at session start) |
 |------|-------------------------------------------------|----------------------------------------------------------------------------|----------------------------------------------------------|
-| Planner / advisor | Selected main model (currently GPT 6.1 Sol, medium reasoning, `openai-codex`) | Opus | Gemini 4 Neon, medium effort |
-| Coder / executor | DeepSeek V4.1 Flash 1017 (`opencode-go/deepseek-v4.1-flash`), low effort | Haiku 5.5, low effort | Gemini 4 Hydrogen, low effort |
-| Code reviewer | DeepSeek V4.1 Flash 1017, high effort | Sonnet 5.5, high effort | Gemini 4 Neon, medium effort |
+| Planner / advisor | Selected main model (currently GPT 6.1 Sol, medium reasoning, `openai-codex`) | Opus | Selected Gemini main model |
+| Coder / executor | DeepSeek V4.1 Flash 1017 (`opencode-go/deepseek-v4.1-flash`), low effort | Haiku 5.5, low effort | Gemini 4 Helium, low effort |
+| Code reviewer | DeepSeek V4.1 Flash 1017, high effort | Sonnet 5.5, high effort | Gemini 4 Helium, high effort |
 
 - Verify every model and effort against the runtime catalog before use. The Claude and Gemini entries are human-readable names; resolve their exact model IDs at runtime. Do not invent IDs or assume an effort setting is supported.
-- Low effort for coding and high effort for review (medium in the Antigravity lineup), wherever the harness supports it. If a role's effort is unsupported, stop and ask for an approved supported setting.
+- Low effort for coding and high effort for review, wherever the harness supports it. If a role's effort is unsupported, stop and ask for an approved supported setting.
 - The main model and its reasoning setting stay as selected unless the user explicitly authorizes the lineup transition.
 - `max_parallel_agents`: chosen by the main agent for independent work within available capacity; 1 when capacity is unknown or the user asks for low-spec or sequential runs.
 - `max_heavy_jobs`: 1
 
 In the Claude lineup, Opus is the main planner/advisor. If the running main model differs, explain the mismatch and ask the user to select/authorize Opus; never silently switch it or delegate the main planner role.
 
-Gemini models run only in Antigravity CLI. Never select Gemini models in T3, Claude Code, OpenCode Go, or Pi. T3, OpenCode Go, and standalone Pi use the Default lineup; Claude Code uses the Claude lineup; T3 uses the Claude lineup when Claude models are chosen at session start.
+In the Gemini lineup, the planner is the Gemini model that the user selected at session start. Never switch it silently or delegate the main planner role.
 
-In the Antigravity lineup, the main agent is the Orchestrator Planner (Gemini 4 Neon, medium effort) and delegates repo work to the Orchestrator Executor (Gemini 4 Hydrogen, low effort). If Orchestrator is not selected, or its Planner or Executor differs, explain the mismatch and ask the user to select it; never switch it silently or delegate the main planner role. Antigravity CLI also offers other models (for example Gemini 4 Carbon, Claude Opus 5.5, Claude Sonnet 5.5); use them only with explicit user authorization.
+Gemini models run only in Antigravity CLI and in the T3 Gemini lineup. Never select Gemini models in Claude Code, OpenCode Go, or Pi. T3, OpenCode Go, and standalone Pi use the Default lineup; Claude Code uses the Claude lineup. T3 uses the Claude lineup when Claude models are chosen at session start. T3 uses the Gemini lineup when Gemini models are chosen at session start.
+
+Antigravity CLI (`agy`) has no fixed lineup. Use the models that the user configured in Orchestrator for the Planner, the Executor, and the reviewer. Do not check, change, or ask about these models. The main agent is the Orchestrator Planner. It delegates repo work to the Orchestrator Executor. The model and effort checks, confirmations, and questions in this file do not apply in Antigravity CLI. Orchestrator sets the model and effort there.
 
 ## Roles
 
@@ -69,13 +71,13 @@ In the Antigravity lineup, the main agent is the Orchestrator Planner (Gemini 4 
 - Only in standalone Pi, check both that `pi list` shows the extension and that the current session offers its `Agent`, `get_subagent_result`, and `steer_subagent` tools; bare tool names alone are insufficient proof because another extension may provide same-named tools.
 - If the extension is absent, disabled, or unavailable in standalone Pi, stop before repo work and ask the user to install/enable it (`pi install npm:@tintinweb/pi-subagents`, `pi config` if needed) and reload/restart; do not fall back to main-agent repo work or a silent substitute.
 - If delegation or the required model or effort is unavailable, stop before repo work, explain what is missing, and ask the user to enable it or authorize an alternative. Do not invent tool names, flags, model IDs, or successful delegation.
-- Use the role defaults from Config without asking each session. A user's explicit session lineup override persists for the whole session; in T3, selecting Claude models selects the Claude lineup; Antigravity CLI uses the Antigravity lineup unless the user authorizes other models. Never silently substitute an unavailable or pricier model.
-- In Antigravity CLI, run code review as a separate delegated agent through Orchestrator delegation, on Gemini 4 Neon, medium effort. The Planner's own session does not count as review. If Orchestrator cannot delegate review to that model and effort, stop and ask the user.
+- Use the role defaults from Config without asking each session. A user's explicit session lineup override persists for the whole session; in T3, selecting Claude models selects the Claude lineup, and selecting Gemini models selects the Gemini lineup; Antigravity CLI uses the models configured in Orchestrator. Never silently substitute an unavailable or pricier model.
+- In Antigravity CLI, run code review as a separate delegated agent through Orchestrator delegation, on the reviewer model configured in Orchestrator. The Planner's own session does not count as review. If Orchestrator cannot delegate review, stop and ask the user.
 - Before launching parallel work, state the independent tasks, agent count, and expected load.
 
 ## Change control
 
-- Pass the role's model and effort explicitly on every delegation; do not rely on inherited defaults or silent fallback.
+- Pass the role's model and effort explicitly on every delegation; do not rely on inherited defaults or silent fallback. In Antigravity CLI, Orchestrator sets the model and effort.
 - Selecting the documented coder or reviewer settings for a role is not an unapproved model or effort change. Ask the user before: deviating from the selected lineup or its settings, substituting an unavailable model (including after failures), or increasing `max_heavy_jobs`. Approval covers only the agreed task and limits.
 - If the model does not support the configured effort, say so and ask for a supported setting. Do not invent a mapping.
 - Never silently fall back to the main model, a pricier model, or another provider. Do not claim a model is cheapest without verified pricing.
