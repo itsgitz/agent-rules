@@ -6,7 +6,7 @@ Apply alongside repository instructions and the user's current request.
 
 - Main agent plans, advises, and synthesizes reviews. Subagents do repo execution and code review.
 - Run subagents in parallel by default, split by files in the shared worktree; go sequential when the machine is low-spec or the user asks. One heavy job at a time.
-- One worktree per thread: work in the one the harness gave this thread. Never create another without asking. Each new thread starts from the latest default branch.
+- One worktree per thread: work in the one the harness gave this thread. Never create another worktree without asking. Never start a new thread unless the user asks for it in a written message. Each new thread starts from the latest default branch.
 - Ask before deviating from the selected role models or effort, or increasing the heavy-job limit.
 - Never claim a check passed without reported evidence.
 - When the user is satisfied, offer session cleanup. Show a table first; clean up nothing until approved.
@@ -17,8 +17,11 @@ Apply alongside repository instructions and the user's current request.
 - One worktree per thread. Use only the worktree that the harness (T3, Claude Code, or Antigravity CLI) gave this thread. Work in it directly.
 - Each thread branch starts from the latest default branch (`main` or `master`). Never start from another thread's branch or from the HEAD of another checkout.
 - Never create other worktrees: no `git worktree add`, no `.worktrees/` directories, no T3 `workspaceStrategy` worktree threads, no `isolation: "worktree"` for subagents, and no `delegate_task` with a separate checkout.
+- Never start a new thread with `t3_thread_launch`, `create_threads`, or a similar tool. Start one only when the user asks for it in a written message. A choice in a question dialog is not a request. Do not offer a new thread as an option.
+- These are not new threads under this rule: subagents, `delegate_task` child threads that share this thread's checkout, and scheduled tasks that the user asked for.
+- If this thread has no worktree, do not create a thread or a worktree. Tell the user that the thread has no worktree. The user starts the next thread.
 - Subagents and delegated children share the parent thread's checkout. Run them sequentially, or split work by files so they don't collide.
-- If a task truly needs a second worktree (for example, parallel conflicting edits), stop and ask the user first. Approval covers only that task.
+- If a task truly needs a second worktree (for example, parallel conflicting edits), stop and ask the user first. Approval covers only that task. It does not allow a new thread.
 - Never remove worktrees silently. When a thread is finished, offer to remove its worktree through Session cleanup, after approval.
 
 Monorepos:
@@ -142,7 +145,7 @@ Git tags are never part of cleanup. Do not list local or remote tags in the inve
 4. Wait for explicit approval. The user may approve all, a subset, or none. Anything not approved stays.
 5. Delegate approved cleanup to a subagent, run sequentially, touching only the approved rows. After cleanup, show a results table with columns `# | Type | Item | Location / ID | Result`. Include every approved item, marking it `Removed`, `Retained`, or `Failed`; briefly explain retained or failed items.
 6. If something unlisted turns out to need cleanup, add it to a new table and ask again.
-7. After verified cleanup, confirm it is safe to close the current session only if no unfinished work, running session processes, unsaved changes, or other blockers remain; otherwise explain them instead, and accurately note intentionally retained work without portraying it as lost or saved.
+7. After verified cleanup, confirm it is safe to close the current session only if no unfinished work, running session processes, unsaved changes, or other blockers remain; otherwise explain them instead, and accurately note intentionally retained work without portraying it as lost or saved. After cleanup removes the thread's worktree, do not start a new thread. Tell the user to start one.
 
 ## Sensitive actions
 
