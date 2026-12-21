@@ -22,10 +22,13 @@ cd agent-rules
 
 ## Customize
 
-Edit the Config section in `AGENTS.md` before copying, so your available
-models, provider, reasoning effort, and resource limits apply to the
-installed files. If the pinned subagent model is unavailable, delegation
-stops until you configure a supported alternative.
+Edit the Config section in `AGENTS.md` so your available models, provider,
+reasoning effort, and resource limits apply to the linked files. Edits apply
+at once, also after you create the links. If the pinned subagent model is
+unavailable, delegation stops until you configure a supported alternative.
+
+Note: local edits can conflict with `git pull`. Commit them on a local branch
+before you pull.
 
 ## Pi prerequisite
 
@@ -41,22 +44,28 @@ If needed, enable it via `pi config`, then reload/restart Pi. This
 installed-and-loaded prerequisite is checked before work; a missing package
 blocks delegation.
 
-## Copy to your tools
+## Link to your tools
 
-Warning: these files affect all projects. `cp -i` prompts before replacing
-existing instructions. If you already have custom rules, merge instead of
-replacing.
+Warning: these links affect all projects. Run the commands from the repo root,
+so each link uses an absolute path. Links update when you run `git pull`. If
+you move or delete this clone, the links break.
 
 ```sh
 mkdir -p ~/.claude
-cp -i AGENTS.md ~/.claude/CLAUDE.md
+ln -s "$PWD/AGENTS.md" ~/.claude/CLAUDE.md
 
 mkdir -p ~/.pi/agent
-cp -i AGENTS.md ~/.pi/agent/AGENTS.md
+ln -s "$PWD/AGENTS.md" ~/.pi/agent/AGENTS.md
 
 mkdir -p ~/.codex
-cp -i AGENTS.md ~/.codex/AGENTS.md
+ln -s "$PWD/AGENTS.md" ~/.codex/AGENTS.md
 ```
+
+Note: `ln -s` does not overwrite. If a target exists, `ln -s` fails. If that
+file has your own rules, merge them into `AGENTS.md` before you link.
+
+Check each link: `ls -lL ~/.claude/CLAUDE.md ~/.pi/agent/AGENTS.md ~/.codex/AGENTS.md`.
+`ls -lL` shows an error for a broken link.
 
 Note: the Pi path is singular (`agent`, not `agents`).
 
