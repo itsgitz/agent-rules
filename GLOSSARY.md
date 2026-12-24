@@ -17,4 +17,4 @@ A linked worktree that belongs to one thread.
 _Avoid_: Workspace
 
 **Thread branch**:
-The branch in a thread worktree. It starts from the latest default branch.
+The branch in a thread worktree. Outside T3, it starts from the latest default branch.

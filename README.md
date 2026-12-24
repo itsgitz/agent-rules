@@ -1,13 +1,13 @@
 # agent-rules
 
-Shared global agent instructions in [`AGENTS.md`](AGENTS.md): the main agent plans and reviews, while subagents perform repo work in dedicated Git worktrees.
+Shared global agent instructions in [`AGENTS.md`](AGENTS.md): the main agent plans and reviews, while subagents perform repo work in the thread's checkout.
 
 ## What’s inside AGENTS.md
 
 - Roles and delegation: main agent plans and reviews; subagents do repo work, with harness and prerequisite checks before delegation.
 - Models and effort: session model and reasoning choices need explicit approval; no silent fallback or substitution.
 - Concurrency: main agent chooses sequential or parallel for independent work within user constraints and resources; heavy tasks run sequentially on low-spec machines with one heavy job by default.
-- Safety: dedicated worktrees and Conventional Commits; sensitive actions need approval.
+- Safety: built-in T3 worktree behavior, one worktree per thread in other harnesses, and Conventional Commits; sensitive actions need approval.
 - Verification: evidence-based review with explicit failure, retry, and done criteria.
 - Cleanup: limited to the currently running session and its subagents, by inventory table and approval.
 

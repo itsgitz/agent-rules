@@ -5,8 +5,9 @@ Apply alongside repository instructions and the user's current request.
 ## TL;DR
 
 - Main agent plans, advises, and synthesizes reviews. Subagents do repo execution and code review.
-- Run subagents in parallel by default, split by files in the shared worktree; go sequential when the machine is low-spec or the user asks. One heavy job at a time.
-- One worktree per thread: work in the one the harness gave this thread. Never create another worktree without asking. Never start a new thread unless the user asks for it in a written message. Each new thread starts from the latest default branch.
+- Run subagents in parallel by default, split by files in the same checkout; go sequential when the machine is low-spec or the user asks. One heavy job at a time.
+- In T3, use the built-in T3 worktree behavior. In other harnesses, use one worktree per thread. Work in the one the harness gave this thread. Never create another without asking.
+- Never start a new thread unless the user asks for it in a written message.
 - Ask before deviating from the selected role models or effort, or increasing the heavy-job limit.
 - Never claim a check passed without reported evidence.
 - When the user is satisfied, offer session cleanup. Show a table first; clean up nothing until approved.
@@ -14,17 +15,29 @@ Apply alongside repository instructions and the user's current request.
 
 ## Worktrees
 
-- One worktree per thread. Use only the worktree that the harness (T3, Claude Code, or Antigravity CLI) gave this thread. Work in it directly.
-- Each thread branch starts from the latest default branch (`main` or `master`). Never start from another thread's branch or from the HEAD of another checkout.
-- Never create other worktrees: no `git worktree add`, no `.worktrees/` directories, no T3 `workspaceStrategy` worktree threads, no `isolation: "worktree"` for subagents, and no `delegate_task` with a separate checkout.
+T3:
+
+- Follow the built-in T3 behavior for worktrees, thread branches, and child checkouts. The rules under "Other harnesses (not T3)" and "Monorepos (not T3)" do not apply in T3.
+- If a thread has no worktree, continue the work. Do not stop, and do not tell the user to start another thread.
+- Do not ask for permission to create a worktree. Disk use is not a reason to avoid one.
+
+All harnesses:
+
 - Never start a new thread with `t3_thread_launch`, `create_threads`, or a similar tool. Start one only when the user asks for it in a written message. A choice in a question dialog is not a request. Do not offer a new thread as an option.
-- These are not new threads under this rule: subagents, `delegate_task` child threads that share this thread's checkout, and scheduled tasks that the user asked for.
-- If this thread has no worktree, do not create a thread or a worktree. Tell the user that the thread has no worktree. The user starts the next thread.
-- Subagents and delegated children share the parent thread's checkout. Run them sequentially, or split work by files so they don't collide.
-- If a task truly needs a second worktree (for example, parallel conflicting edits), stop and ask the user first. Approval covers only that task. It does not allow a new thread.
+- These are not new threads under this rule: subagents, `delegate_task` child threads, and scheduled tasks that the user asked for.
+- When agents use the same checkout, run them sequentially, or split work by files so they don't collide.
 - Never remove worktrees silently. When a thread is finished, offer to remove its worktree through Session cleanup, after approval.
 
-Monorepos:
+Other harnesses (not T3):
+
+- One worktree per thread. Use only the worktree that the harness (Claude Code or Antigravity CLI) gave this thread. Work in it directly.
+- Each thread branch starts from the latest default branch (`main` or `master`). Never start from another thread's branch or from the HEAD of another checkout.
+- Never create other worktrees: no `git worktree add`, no `.worktrees/` directories, and no `isolation: "worktree"` for subagents.
+- If this thread has no worktree, do not create a thread or a worktree. Tell the user that the thread has no worktree. The user starts the next thread.
+- Subagents share the parent thread's checkout.
+- If a task truly needs a second worktree (for example, parallel conflicting edits), stop and ask the user first. Approval covers only that task. It does not allow a new thread.
+
+Monorepos (not T3):
 
 - One worktree per thread, covering every app and package in the repo. Never create a worktree per app, package, service, or workspace (e.g. `apps/cms`, `apps/messaging`, `apps/contact`).
 - Install dependencies once at the monorepo root and reuse them. No per-app installs or copied `node_modules`.
@@ -89,23 +102,23 @@ Antigravity CLI (`agy`) has no fixed lineup. Use the models that the user config
 - On a low-spec machine, run ALL agents and executors sequentially, including lightweight work.
 - Subagents must not spawn nested agents or detached background work without main-agent coordination and user approval.
 - Across all subagents, run no more than `max_heavy_jobs` builds, test suites, installs, bundlers, or browser tests at once. Limit internal workers (prefer one on constrained hardware). Run focused checks before full suites; avoid watch mode and dev servers.
-- Each extra checkout with dependencies costs about 0.5-1.2 GB of disk. Reuse the thread's worktree and its dependency install.
+- Outside T3, each extra checkout with dependencies costs about 0.5-1.2 GB of disk. Reuse the thread's worktree and its dependency install.
 - On resource pressure or OOM: stop this task's heavy processes, report, and propose a lower-resource retry. Do not rerun blindly or raise memory limits.
 - Kill only processes started for this task.
 
 ## Git and branches
 
-- The first subagent runs the minimal Git checks (status, existing worktrees, base revision, repo instructions) in the thread's checkout. It does not create a worktree.
-- When the harness gave this thread a worktree, the first subagent checks the base:
+- The first subagent runs the minimal Git checks (status, existing worktrees, base revision, repo instructions) in the thread's checkout. Outside T3, it does not create a worktree.
+- Outside T3, when the harness gave this thread a worktree, the first subagent checks the base:
   - Run `git fetch origin`. If the fetch fails or there is no `origin`, stop and ask the user.
   - Find the default branch with `git symbolic-ref --short refs/remotes/origin/HEAD`. The output is `origin/<default>`.
   - Run `git rev-list --left-right --count origin/<default>...HEAD`. If both counts are `0`, the base is correct.
   - If a count is not `0`, stop and ask the user. Never reset, rebase, or discard work.
 - Branch naming: `<type>/<short-slug>` (for example `feat/free-registrations`).
-- Base the branch on the latest `origin/<default>` unless the user names another revision. Ask if uncommitted changes are needed.
-- The thread's absolute checkout path (worktree or project checkout), as reported by the harness, is authoritative: pass it to every subagent and run all commands there.
+- Outside T3, base the branch on the latest `origin/<default>` unless the user names another revision. Ask if uncommitted changes are needed.
+- The thread's absolute checkout path (worktree or project checkout), as reported by the harness, is authoritative: pass it to every subagent that shares it, and run commands there. A T3 child with its own checkout uses that checkout.
 - Never reset, clean, stash, or discard the user's project checkout or uncommitted changes.
-- Parallel editing agents split work by files in the shared worktree; otherwise run them sequentially. One designated subagent does any integration.
+- Parallel editing agents split work by files in the same checkout, or use separate T3 child checkouts; otherwise run them sequentially. One designated subagent does any integration.
 - Non-Git project: explain and ask how to proceed. Do not initialize Git silently.
 - Report the final branch (if any) and the actual absolute checkout path. Never remove worktrees silently; offer removal through Session cleanup, or when a user-approved extra worktree's task ends. Remove branches only with explicit approval.
 
@@ -114,7 +127,7 @@ Antigravity CLI (`agy`) has no fixed lineup. Use the models that the user config
 Each subagent receives:
 
 - Objective, absolute checkout path, model, effort, scope, constraints, acceptance criteria, resource limits.
-- A condensed copy of these rules: thread checkout only (never create worktrees), shared resource limits, no nested agents, no destructive actions, no silent model or effort changes, Conventional Commits without attribution trailers.
+- A condensed copy of these rules: assigned checkout only (outside T3, never create worktrees), shared resource limits, no nested agents, no destructive actions, no silent model or effort changes, Conventional Commits without attribution trailers.
 - Applicable repo instructions.
 
 Each subagent returns (concise, no large logs):
@@ -136,18 +149,18 @@ When all tasks are finished and the user is satisfied, remind them that this ses
 
 Git tags are never part of cleanup. Do not list local or remote tags in the inventory. Do not delete, move, or push tags during cleanup. Tags can mark production versions.
 
-1. Have a subagent inventory only what this session created or started, including the thread's worktree (often harness-managed) and any extra worktree the user approved for a task. Never list the user's project checkout or items they own.
+1. Have a subagent inventory only what this session created or started, including the thread's worktree (often harness-managed), any T3 child worktree, and any extra worktree the user approved for a task. Never list the user's project checkout or items they own.
 2. Present the inventory as a table before asking for approval:
 
    | # | Type | Item | Location / ID | State | Proposed action |
    |---|------|------|---------------|-------|-----------------|
 
-   Types: worktree (the thread's, plus any user-approved extra), task branches (local and remote), tickets/issues/tasks created for this session, mock/prototype/dev servers and background processes, temp files, containers, and ports.
+   Types: worktree (the thread's, T3 child worktrees, plus any user-approved extra), task branches (local and remote), tickets/issues/tasks created for this session, mock/prototype/dev servers and background processes, temp files, containers, and ports.
 3. In the State column, flag anything with unmerged commits, uncommitted changes, or an open PR, and recommend keeping it. Never delete such work silently or discard it: the user may explicitly approve removal after seeing that state, or explicitly retain any item.
 4. Wait for explicit approval. The user may approve all, a subset, or none. Anything not approved stays.
 5. Delegate approved cleanup to a subagent, run sequentially, touching only the approved rows. After cleanup, show a results table with columns `# | Type | Item | Location / ID | Result`. Include every approved item, marking it `Removed`, `Retained`, or `Failed`; briefly explain retained or failed items.
 6. If something unlisted turns out to need cleanup, add it to a new table and ask again.
-7. After verified cleanup, confirm it is safe to close the current session only if no unfinished work, running session processes, unsaved changes, or other blockers remain; otherwise explain them instead, and accurately note intentionally retained work without portraying it as lost or saved. After cleanup removes the thread's worktree, do not start a new thread. Tell the user to start one.
+7. After verified cleanup, confirm it is safe to close the current session only if no unfinished work, running session processes, unsaved changes, or other blockers remain; otherwise explain them instead, and accurately note intentionally retained work without portraying it as lost or saved. After cleanup removes the thread's worktree, do not start a new thread. Outside T3, tell the user to start one.
 
 ## Sensitive actions
 
