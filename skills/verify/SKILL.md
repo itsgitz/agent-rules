@@ -75,6 +75,8 @@ Use the models and effort that the user's instructions set for these roles. If y
 
 ## 5. Report the evidence
 
+Always show this table to the user, also when only one check ran. If several agents ran checks, combine their results into one table. Do not replace the table with a summary.
+
 Use this format:
 
 ```markdown
