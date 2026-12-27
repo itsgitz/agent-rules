@@ -3,7 +3,7 @@
 [`SKILL.md`](SKILL.md) is an agent skill. It makes the agent run a change
 and show evidence before it says the work is done.
 
-Watch the 78-second video: [How verify works](../../docs/how-verify-works.mp4).
+![Animation: a code change goes from the executor to the reviewer, and each check gets a result with evidence](../../docs/how-verify-works.gif)
 
 ## Skill folders
 
