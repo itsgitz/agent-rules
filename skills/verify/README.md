@@ -5,57 +5,59 @@ and show evidence before it says the work is done.
 
 Watch the 78-second video: [How verify works](../../docs/how-verify-works.mp4).
 
+## Skill folders
+
+| Tool | Personal folder | Project folder |
+|------|-----------------|----------------|
+| Claude Code | `~/.claude/skills` | `.claude/skills` |
+| Codex | `~/.agents/skills` | `.agents/skills` |
+| Pi | `~/.agents/skills` | `.agents/skills` |
+| OpenCode | `~/.config/opencode/skills` | `.opencode/skills` |
+| Antigravity | `~/.gemini/config/skills` | `.agents/skills` |
+
+Codex and Pi use the same personal folder, so one link is enough for both.
+
 ## Personal install
 
 Install the skill with a symlink. It then works in all your projects.
 
-Note: run the commands from the root of the `agent-rules` repo. First check the
-path that you will link: `ls -ld ~/.claude/skills/verify` (Claude Code) or
-`ls -ld ~/.agents/skills/verify` (Pi). If it exists, move it out of the skills
-directory. Do not run `ln -s` on an existing directory or directory link: it
-makes a second link inside it.
-
-Claude Code:
+Run the commands from the root of the `agent-rules` repo. Set `SKILLS` to the
+personal folder of your tool. Do the steps again for each tool.
 
 ```sh
-mkdir -p ~/.claude/skills
-ln -s "$PWD/skills/verify" ~/.claude/skills/verify
+SKILLS=~/.claude/skills
+mkdir -p "$SKILLS"
+ls -ld "$SKILLS/verify" || ln -s "$PWD/skills/verify" "$SKILLS/verify"
+ls -lL "$SKILLS/verify/SKILL.md"
 ```
 
-Pi:
-
-```sh
-mkdir -p ~/.agents/skills
-ln -s "$PWD/skills/verify" ~/.agents/skills/verify
-```
-
-Check the link that you made: `ls -lL ~/.claude/skills/verify/SKILL.md` or
-`ls -lL ~/.agents/skills/verify/SKILL.md`.
+- On the first install, `ls` shows "No such file or directory". This is correct,
+  and the command then makes the link.
+- If `verify` exists, the command does not make a link. If it is a different
+  skill, move it out of the skills folder, then run the commands again.
+- The last command shows an error if the link is broken.
+- Start a new session in the tool. Then look for `verify` in its skill list.
 
 ## Project install
 
-The links above install the skill for you only. To share it with a team, copy it
-into the project. Run this from the root of that project, and replace
-`/path/to/agent-rules` with the path of this repo.
+A personal install is for you only. To share the skill with a team, copy it into
+the project.
 
-Claude Code:
-
-```sh
-mkdir -p .claude/skills
-cp -r /path/to/agent-rules/skills/verify .claude/skills/verify
-```
-
-Pi:
+Run the commands from the root of that project. Set `SKILLS` to the project
+folder of your tool. Replace `/path/to/agent-rules` with the path of this repo.
 
 ```sh
-mkdir -p .agents/skills
-cp -r /path/to/agent-rules/skills/verify .agents/skills/verify
+SKILLS=.claude/skills
+mkdir -p "$SKILLS"
+ls -ld "$SKILLS/verify" || cp -r /path/to/agent-rules/skills/verify "$SKILLS/verify"
 ```
 
 - Do this only if the project rules allow new skills.
-- Do not run `cp` if the `verify` folder exists there. Remove the old copy first.
 - Commit the copy. Do not use a link, because the path does not exist on other
   machines.
-- A copy does not update itself. Copy the skill again when it changes.
-- In Claude Code, your personal `verify` skill replaces the project one. If a
-  project needs its own steps, use another name, for example `verify-shop-api`.
+- A copy does not update itself. When the skill changes, remove the old copy, then
+  run the commands again.
+- If you have a personal and a project `verify` skill, Claude Code uses the
+  personal one. OpenCode uses the project one.
+- If a project needs its own steps, use another name, for example
+  `verify-shop-api`.
