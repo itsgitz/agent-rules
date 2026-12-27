@@ -100,15 +100,44 @@ Notes: <other observations, or "none">
 - `NOT RUN` means one of two things. Either the change does not need the check, or the check could not run, for example because a tool, service, or approval is missing. Say which one, and give the reason and any error.
 - The overall result is `FAIL` if a check failed. It is `INCOMPLETE` if a check that the change needs did not run. Otherwise it is `PASS`.
 
-For an important change, such as payments, login, permissions, data loss, or a large UI change, also give the user two to five short steps to test it themselves. Never say that a person accepted the result unless they told you.
+## 6. Give the user a test
 
-## 6. Offer to save new facts
+The checks show that the change works. Only the user can decide if it is what they wanted: the behavior, the words, the layout, and the feel.
+
+Add this section after the report if a user can see the change, if the change is important (such as payments, login, permissions, or data loss), or if the user asks for it. Skip it for small internal changes.
+
+```markdown
+### Test it yourself
+
+Start: `docker compose up -d redis && npm start`. Run the steps in a second terminal.
+
+| # | Do this | You should see |
+|---|---|---|
+| 1 | Save an empty cart: `curl -X PUT localhost:3456/carts/a -H 'Content-Type: application/json' -d '[]'` | `{"ok":true}` |
+| 2 | Check out: `curl -X POST localhost:3456/checkout/a` | "Cart is empty" |
+| 3 | Decide if the message is clear for your users | Your opinion |
+
+Stop: press `Ctrl+C`, then run `docker compose stop redis`
+
+Human test: ⏳ waiting for you
+```
+
+- Give two to five steps. Each step has one action and one expected result. At least one step asks for the user's opinion.
+- Use commands that worked in this verify run. If you did not run a command, say so.
+- The safety rules in section 4 also apply to these steps. Use a local or test environment and test data. Do not put a deploy, a migration, a command that deletes data, or a secret in a step.
+- Give the commands to start and stop the app. The user runs them, so verify leaves no server on.
+- Offer to guide the user one step at a time. If they say yes, give one step, wait for the answer, then give the next step. If a step fails, stop the guide and record the problem.
+- Use only `⏳ waiting for you`, `✅ accepted by you`, or `❌ problem found` as the status. Set `✅ accepted by you` only when the user says that they did the test and accept the result. A yes to the guide or to saving facts, a request to commit or merge, or no answer is not acceptance. Set `❌ problem found` only when the user reports a problem. If the code changes after the user's answer, set the status back to `⏳ waiting for you`. Never say that a person accepted the result unless they told you.
+- The human test does not change the overall result in the report. If the user finds a problem, the work is not done. Return the problem to the agent that owns the fix.
+- Only the main agent talks to the user. A subagent returns the proposed steps in its report.
+
+## 7. Offer to save new facts
 
 Do this only if the run found a fact that is not written in any source from step 1 and that the next session needs. For example: "Start Redis before the tests." Most runs have no such fact, so most runs ask nothing.
 
 - First, look for a small project change that removes the problem for everyone, such as `TZ=UTC` in the test script. If the repository rules allow it, suggest that change in place of a saved fact. Do not make the change during verify.
 - A subagent returns new facts in its report. Only the main agent asks the user.
-- Ask once, at the end, after the report. Put all facts in one question, with the exact text and the full file path.
+- Ask once, at the end, after the report and the human test section. Put all facts in one question, with the exact text and the full file path. If the same message also offers the guide, ask the two questions separately. A yes to the guide is not a yes to save. Write nothing unless the answer clearly says to save.
 - For a fact that must be saved, suggest the private file first. Suggest the repository's `AGENTS.md` only when its rules allow that and the team needs the fact.
 - Write only after the user says yes. The executor writes the file. If there is no executor, write it yourself. If the file already exists, add to it and keep the other facts. No answer means no. After a no, do not ask again in this session.
 - If a saved fact no longer works, show the correction and ask in the same way.
