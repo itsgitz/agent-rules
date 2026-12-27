@@ -80,13 +80,13 @@ Always show this table to the user, also when only one check ran. If several age
 Use this format:
 
 ```markdown
-## Verify: PASS | FAIL | INCOMPLETE
+## Verify: ✅ PASS | ❌ FAIL | ⚠️ INCOMPLETE
 
 | Check | Result | Command or action | Evidence |
 |---|---|---|---|
-| Tests | PASS | `npm test -- checkout` | 14 passed, 0 failed |
-| Real use | PASS | `POST /checkout` with an empty cart | `422`, "Cart is empty" |
-| Visual | NOT RUN | - | No UI in this change |
+| Tests | ✅ PASS | `npm test -- checkout` | 14 passed, 0 failed |
+| Real use | ✅ PASS | `POST /checkout` with an empty cart | `422`, "Cart is empty" |
+| Visual | ⚪ NOT RUN | - | No UI in this change |
 
 Independent check: <yes, by an agent that did not write the code | no, the author did all the checks>
 Problems: <what failed and the shortest useful error, or "none">
@@ -94,7 +94,7 @@ Not tested: <cases that matter but were not tried, or "none">
 Notes: <other observations, or "none">
 ```
 
-- Use only `PASS`, `FAIL`, or `NOT RUN` as a result. Put small observations in `Notes`.
+- Use only `✅ PASS`, `❌ FAIL`, or `⚪ NOT RUN` as a result. Keep the word next to the icon, because some terminals do not show icons correctly. Put small observations in `Notes`.
 - `PASS` needs output from this session, on the current code, that you saw or that a delegated agent reported. If the code changed after a check, that result is out of date.
 - `FAIL` means that the check ran and found a problem. A build error or crash that the change causes is a `FAIL`. Show the error. If the check also fails without the change, keep `FAIL`, and say how you know that the problem is older.
 - `NOT RUN` means one of two things. Either the change does not need the check, or the check could not run, for example because a tool, service, or approval is missing. Say which one, and give the reason and any error.
