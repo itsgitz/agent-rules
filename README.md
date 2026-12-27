@@ -74,6 +74,8 @@ Note: the Pi path is singular (`agent`, not `agents`).
 `skills/verify/SKILL.md` is an agent skill. It makes the agent run a change
 and show evidence before it says the work is done. Install it with a symlink.
 
+Watch the 78-second video: [How verify works](docs/how-verify-works.mp4).
+
 Note: run the commands from the repo root. First check the path that you will
 link: `ls -ld ~/.claude/skills/verify` (Claude Code) or
 `ls -ld ~/.agents/skills/verify` (Pi). If it exists, move it out of the skills
