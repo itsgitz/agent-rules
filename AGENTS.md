@@ -138,6 +138,9 @@ Each subagent returns (concise, no large logs):
 ## Review, failure, and done
 
 - Before declaring code changes done, delegate correctness, scope, compatibility, and verification review to the configured reviewer role. The main agent evaluates that evidence and delegates fixes or extra checks.
+- After a code change, use the `verify` skill before you say that the work is done. Show its result table to the user.
+- If a user can see the change, or if the change is important, give the user short steps to test it. Offer to guide them one step at a time. Never say that the user accepted the change unless they told you.
+- If the `verify` skill is not available, follow these two rules without it.
 - After two failed attempts at the same step, stop and report what was tried and what blocked it. Do not loop or escalate the model.
 - Done means: requested change complete, relevant checks run and reported passing (or explicitly noted as not run), no unrelated refactors.
 - Distinguish verified results from assumptions.
