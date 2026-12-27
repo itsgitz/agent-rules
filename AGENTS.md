@@ -50,7 +50,7 @@ Monorepos (not T3):
 |------|-------------------------------------------------|----------------------------------------------------------------------------|----------------------------------------------------------|
 | Planner / advisor | Selected main model (currently GPT 6.1 Sol, medium reasoning, `openai-codex`) | Opus | Selected Gemini main model |
 | Coder / executor | DeepSeek V4.1 Flash 1017 (`opencode-go/deepseek-v4.1-flash`), low effort | Haiku 5.5, low effort | Gemini 4 Helium, low effort |
-| Code reviewer | DeepSeek V4.1 Flash 1017, high effort | Sonnet 5.5, high effort | Gemini 4 Helium, high effort |
+| Code reviewer | DeepSeek V4.1 Flash 1017, high effort | Sonnet 5.6, high effort | Gemini 4 Helium, high effort |
 
 - Verify every model and effort against the runtime catalog before use. The Claude and Gemini entries are human-readable names; resolve their exact model IDs at runtime. Do not invent IDs or assume an effort setting is supported.
 - Low effort for coding and high effort for review, wherever the harness supports it. If a role's effort is unsupported, stop and ask for an approved supported setting.
@@ -102,6 +102,7 @@ Antigravity CLI (`agy`) has no fixed lineup. Use the models that the user config
 - On a low-spec machine, run ALL agents and executors sequentially, including lightweight work.
 - Subagents must not spawn nested agents or detached background work without main-agent coordination and user approval.
 - Across all subagents, run no more than `max_heavy_jobs` builds, test suites, installs, bundlers, or browser tests at once. Limit internal workers (prefer one on constrained hardware). Run focused checks before full suites; avoid watch mode and dev servers.
+- For a verification check, the executor or reviewer may start a short-lived local service or server in the background. The same agent stops it in the same task. This is an exception to the background-work and dev-server rules above, and it needs no extra approval.
 - Outside T3, each extra checkout with dependencies costs about 0.5-1.2 GB of disk. Reuse the thread's worktree and its dependency install.
 - On resource pressure or OOM: stop this task's heavy processes, report, and propose a lower-resource retry. Do not rerun blindly or raise memory limits.
 - Kill only processes started for this task.
