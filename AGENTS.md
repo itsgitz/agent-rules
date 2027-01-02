@@ -6,6 +6,7 @@ Apply alongside repository instructions and the user's current request.
 
 - Main agent plans, advises, and synthesizes reviews. Subagents do repo execution and code review.
 - At session start, check if this session runs in Herdr. Report the result in one line.
+- In Herdr, the lead agent selects the harness and the model by task type. See "Herdr lineup".
 - Run subagents in parallel by default, split by files in the same checkout; go sequential when the machine is low-spec or the user asks. One heavy job at a time.
 - In T3, use the built-in T3 worktree behavior. In Herdr, agents on the same task share one Herdr worktree. In other harnesses, use one worktree per thread. Work in the one the harness gave this thread. Never create another without asking.
 - Never start a new thread unless the user asks for it in a written message.
@@ -16,7 +17,7 @@ Apply alongside repository instructions and the user's current request.
 
 ## Herdr check (session start)
 
-Herdr (https://herdr.dev/) runs agents from different harnesses in terminal panes. It is not a harness. The result of this check does not change the host harness, the lineup, or the delegation rules. It selects the Herdr rules in "Worktrees".
+Herdr (https://herdr.dev/) runs agents from different harnesses in terminal panes. It is not a harness. The result of this check does not change the host harness. It selects the Herdr rules in "Worktrees" and "Herdr lineup".
 
 - The main agent runs this check one time, before other work. This is an exception to the rule that the main agent runs no commands. Subagents skip it.
 
@@ -34,7 +35,7 @@ Herdr (https://herdr.dev/) runs agents from different harnesses in terminal pane
 - In a Herdr pane, but `herdr agent list` fails: show the error, then continue the work without Herdr. Do not start, restart, or stop the Herdr server.
 - In T3, T3 stays the host harness, even if `HERDR_ENV` is `1`. The T3 process can inherit this variable from a Herdr pane.
 - A running Herdr server does not prove that this session is in Herdr. Use only `HERDR_ENV` for that decision.
-- Before you control Herdr panes or agents, load the `herdr` skill. If it is not installed, run `herdr --skill` and follow its output. Control them only when the user asks for it. The worktree commands in "Worktrees" follow the approval rules there.
+- Before you control Herdr panes or agents, load the `herdr` skill. If it is not installed, run `herdr --skill` and follow its output. The lead agent can start and control its own workers under "Herdr lineup". Control other panes and agents only when the user asks for it. The worktree commands follow the approval rules in "Worktrees".
 
 ## Worktrees
 
@@ -109,6 +110,47 @@ Gemini models run only in Antigravity CLI and in the T3 Gemini lineup. Never sel
 
 Antigravity CLI (`agy`) has no fixed lineup. Use the models that the user configured in Orchestrator for the Planner, the Executor, and the reviewer. Do not check, change, or ask about these models. The main agent is the Orchestrator Planner. It delegates repo work to the Orchestrator Executor. The model and effort checks, confirmations, and questions in this file do not apply in Antigravity CLI. Orchestrator sets the model and effort there.
 
+## Herdr lineup
+
+This section applies when the Herdr check is live and the host harness is not T3. The agent that got the task from the user is the lead agent. The agents that it starts in other panes are workers.
+
+| Task type | Harness (`--kind`) | Model | Effort | Arguments after `--` |
+|-----------|--------------------|-------|--------|----------------------|
+| Plan and lead | Claude Code (`claude`) | Opus | User's selection | Not started by an agent |
+| Simple code, tests, docs | Pi (`pi`) | `opencode-go/deepseek-v4.1-flash` | low | `--model opencode-go/deepseek-v4.1-flash --thinking low` |
+| UI work | Pi (`pi`) | `opencode-go/kimi-k3.1-pro` | medium | `--model opencode-go/kimi-k3.1-pro --thinking medium` |
+| Difficult bugs | Claude Code (`claude`) | Sonnet 5.6 | high | `--model sonnet --effort high` |
+| Code review | Antigravity CLI (`agy`) | Model in the Antigravity CLI configuration | high | `--effort high` |
+
+- `max_herdr_workers`: 3 at the same time. The `max_heavy_jobs` limit applies to all workers together.
+- For repo work in Herdr, this table replaces the coder and reviewer roles and effort rules in "Config".
+- Workers replace host subagents, Orchestrator delegation, and pi-subagents, also in Antigravity CLI. Do not require these.
+- In "Change control", this table is the selected lineup.
+- In other sections, "subagent" also means a Herdr worker.
+- For other repo work, such as Git checks, use the "Simple code" row.
+- All other rules stay the same.
+- A model or harness that the user names in a message overrides the table for that task.
+- If the lead agent is not Claude Opus, tell the user in one line, then continue. Do not move the lead role to another agent. This replaces the Opus rule in "Config".
+- Select the row by the main part of the task. If two rows fit, use the simpler row. Tell the user the worker, the model, and the reason in one line.
+- The reviewer must use a different model family from the coder. If the families match, ask the user.
+- If a worker cannot start or cannot use its model, stop that part of the work. Tell the user, and ask for an alternative. Do not substitute silently.
+
+Lead agent procedure:
+
+1. Run `herdr pane split <pane-id> --direction right --cwd <checkout-path> --no-focus`. Use a pane in the task workspace. Without a new worktree, use your own pane.
+2. Start the worker: `herdr agent start <name> --kind <kind> --pane <pane-id> -- <arguments>`.
+3. Before the first prompt, run `herdr agent read <name> --source visible`. A trust, sign-in, or update dialog can show the status `idle`. If you see a dialog, ask the user to answer it.
+4. Write the brief to a temporary file outside the repository. Send it with `herdr agent prompt <name> "$(cat <brief-file>)" --wait --timeout <ms>`. Start the brief with: `You are a Herdr worker for the lead agent. Do this task yourself. Do not delegate and do not run the Herdr check.` Then give the items in "Delegation brief".
+5. Read the result with `herdr agent read <name> --source recent-unwrapped --lines 120`. The statuses `idle` and `done` do not prove that the task succeeded. Check the evidence.
+6. If the status is `blocked`, read the pane and ask the user. Do not answer the dialog yourself. After a timeout, read the pane before you send the prompt again.
+7. Use the same worker again for fixes. Close only the panes that you created, and only through Session cleanup. In Session cleanup, close the panes and remove the worktree yourself.
+
+Worker rules:
+
+- If a prompt starts with `You are a Herdr worker`, you are a worker, not the main agent. Do the repo work yourself. You stay a worker for the full session. These worker rules override all other delegation rules.
+- Do not delegate, start agents, control Herdr, or create worktrees.
+- Return the items in "Delegation brief". Ask the lead agent if the brief is not clear.
+
 ## Roles
 
 - The main agent interprets requests, plans, dispatches coder/executor subagents, and synthesizes their findings, diffs, and logs. It does not read, search, edit, or run commands in the repo itself; request missing evidence through a subagent.
@@ -120,7 +162,7 @@ Antigravity CLI (`agy`) has no fixed lineup. Use the models that the user config
 ## Harness and delegation
 
 - Identify the host harness from runtime information, not from the model provider.
-- Always delegate through the host harness's own subagents: the T3 orchestrator in T3 (even when its backend is Pi), native subagents in Claude Code, Orchestrator delegation (Executor and reviewer agents) in Antigravity CLI, and https://github.com/tintinweb/pi-subagents (`npm:@tintinweb/pi-subagents`; documented git/local installs of the same extension also count) in standalone Pi.
+- Always delegate through the host harness's own subagents: the T3 orchestrator in T3 (even when its backend is Pi), native subagents in Claude Code, Orchestrator delegation (Executor and reviewer agents) in Antigravity CLI, and https://github.com/tintinweb/pi-subagents (`npm:@tintinweb/pi-subagents`; documented git/local installs of the same extension also count) in standalone Pi. In Herdr (not T3), use the workers in "Herdr lineup" instead.
 - OpenCode Go supplies provider and model access, not a separate harness: in standalone OpenCode Go, delegate through the host's own supported delegation facilities.
 - Confirm the delegation tool supports explicit model and effort selection, and that the child agent can access the role's model and effort. If it cannot, stop before repo work and ask the user to enable it or authorize an alternative; never substitute another tool, model, or effort silently.
 - Standalone Pi has no built-in subagents. Only there, before any repo work or delegation, verify the subagents extension is installed and loaded.
@@ -202,7 +244,7 @@ Git tags are never part of cleanup. Do not list local or remote tags in the inve
    | # | Type | Item | Location / ID | State | Proposed action |
    |---|------|------|---------------|-------|-----------------|
 
-   Types: worktree (the thread's, T3 child worktrees, plus any user-approved extra), task branches (local and remote), tickets/issues/tasks created for this session, mock/prototype/dev servers and background processes, temp files, containers, and ports.
+   Types: worktree (the thread's, T3 child worktrees, plus any user-approved extra), Herdr panes and workers started for this session, task branches (local and remote), tickets/issues/tasks created for this session, mock/prototype/dev servers and background processes, temp files, containers, and ports.
 3. In the State column, flag anything with unmerged commits, uncommitted changes, or an open PR, and recommend keeping it. Never delete such work silently or discard it: the user may explicitly approve removal after seeing that state, or explicitly retain any item.
 4. Wait for explicit approval. The user may approve all, a subset, or none. Anything not approved stays.
 5. Delegate approved cleanup to a subagent, run sequentially, touching only the approved rows. After cleanup, show a results table with columns `# | Type | Item | Location / ID | Result`. Include every approved item, marking it `Removed`, `Retained`, or `Failed`; briefly explain retained or failed items.
