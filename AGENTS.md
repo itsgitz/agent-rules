@@ -5,6 +5,7 @@ Apply alongside repository instructions and the user's current request.
 ## TL;DR
 
 - Main agent plans, advises, and synthesizes reviews. Subagents do repo execution and code review.
+- At session start, check if this session runs in Herdr. Report the result in one line.
 - Run subagents in parallel by default, split by files in the same checkout; go sequential when the machine is low-spec or the user asks. One heavy job at a time.
 - In T3, use the built-in T3 worktree behavior. In other harnesses, use one worktree per thread. Work in the one the harness gave this thread. Never create another without asking.
 - Never start a new thread unless the user asks for it in a written message.
@@ -12,6 +13,28 @@ Apply alongside repository instructions and the user's current request.
 - Never claim a check passed without reported evidence.
 - When the user is satisfied, offer session cleanup. Show a table first; clean up nothing until approved.
 - Always explain in ASD-STE100 Simplified Technical English.
+
+## Herdr check (session start)
+
+Herdr (https://herdr.dev/) runs agents from different harnesses in terminal panes. It is not a harness. The result of this check does not change the host harness, the lineup, or the delegation rules.
+
+- The main agent runs this check one time, before other work. This is an exception to the rule that the main agent runs no commands. Subagents skip it.
+
+  ```sh
+  if [ "${HERDR_ENV:-}" = 1 ]; then
+    echo "herdr pane: ${HERDR_PANE_ID:-unknown}"
+    herdr agent list
+  else
+    echo "not in herdr"
+  fi
+  ```
+
+- Live: the command prints a pane ID and `herdr agent list` succeeds. Tell the user the pane ID and the other agents in the list, with their status.
+- Not in Herdr: tell the user in one line, then continue the work. Do not run other `herdr` commands.
+- In a Herdr pane, but `herdr agent list` fails: show the error, then continue the work without Herdr. Do not start, restart, or stop the Herdr server.
+- In T3, T3 stays the host harness, even if `HERDR_ENV` is `1`. The T3 process can inherit this variable from a Herdr pane.
+- A running Herdr server does not prove that this session is in Herdr. Use only `HERDR_ENV` for that decision.
+- Before you control Herdr panes or agents, load the `herdr` skill. If it is not installed, run `herdr --skill` and follow its output. Control them only when the user asks for it.
 
 ## Worktrees
 
