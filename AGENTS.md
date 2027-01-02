@@ -245,6 +245,13 @@ Git tags are never part of cleanup. Do not list local or remote tags in the inve
    |---|------|------|---------------|-------|-----------------|
 
    Types: worktree (the thread's, T3 child worktrees, plus any user-approved extra), Herdr panes and workers started for this session, task branches (local and remote), tickets/issues/tasks created for this session, mock/prototype/dev servers and background processes, temp files, containers, and ports.
+
+   Herdr panes:
+   - List every pane that this session opened, including panes where the worker exited. Show the workspace, the pane ID, and the status.
+   - A pane is unused if its agent is `idle` or `done`, or if it shows only a shell prompt. Propose `Close` for it.
+   - Propose `Keep` for a pane that is `working` or `blocked`, or that runs a command.
+   - Do not list the pane of the lead agent or panes that the user opened.
+   - After approval, read each pane again. If it is still unused, run `herdr pane close <pane-id>`. Close the panes before you remove their worktree.
 3. In the State column, flag anything with unmerged commits, uncommitted changes, or an open PR, and recommend keeping it. Never delete such work silently or discard it: the user may explicitly approve removal after seeing that state, or explicitly retain any item.
 4. Wait for explicit approval. The user may approve all, a subset, or none. Anything not approved stays.
 5. Delegate approved cleanup to a subagent, run sequentially, touching only the approved rows. After cleanup, show a results table with columns `# | Type | Item | Location / ID | Result`. Include every approved item, marking it `Removed`, `Retained`, or `Failed`; briefly explain retained or failed items.
