@@ -119,7 +119,7 @@ This section applies when the Herdr check is live and the host harness is not T3
 | Plan and lead | Claude Code (`claude`) | Opus | User's selection | Not started by an agent |
 | Simple code, tests, docs | Pi (`pi`) | `opencode-go/deepseek-v4.1-flash` | low | `--model opencode-go/deepseek-v4.1-flash --thinking low` |
 | UI work | Pi (`pi`) | `opencode-go/kimi-k3.1-pro` | medium | `--model opencode-go/kimi-k3.1-pro --thinking medium` |
-| Difficult bugs | Codex (`codex`) | Model in the Codex configuration | high | `-c model_reasoning_effort=high` |
+| Difficult bugs | Claude Code (`claude`) | Sonnet 5.6 | high | `--model sonnet --effort high` |
 | Code review | Antigravity CLI (`agy`) | Model in the Antigravity CLI configuration | high | `--effort high` |
 
 - `max_herdr_workers`: 3 at the same time. The `max_heavy_jobs` limit applies to all workers together.
