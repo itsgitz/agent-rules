@@ -5,13 +5,36 @@ Apply alongside repository instructions and the user's current request.
 ## TL;DR
 
 - Main agent plans, advises, and synthesizes reviews. Subagents do repo execution and code review.
+- At session start, check if this session runs in Herdr. Report the result in one line.
 - Run subagents in parallel by default, split by files in the same checkout; go sequential when the machine is low-spec or the user asks. One heavy job at a time.
-- In T3, use the built-in T3 worktree behavior. In other harnesses, use one worktree per thread. Work in the one the harness gave this thread. Never create another without asking.
+- In T3, use the built-in T3 worktree behavior. In Herdr, agents on the same task share one Herdr worktree. In other harnesses, use one worktree per thread. Work in the one the harness gave this thread. Never create another without asking.
 - Never start a new thread unless the user asks for it in a written message.
 - Ask before deviating from the selected role models or effort, or increasing the heavy-job limit.
 - Never claim a check passed without reported evidence.
 - When the user is satisfied, offer session cleanup. Show a table first; clean up nothing until approved.
 - Always explain in ASD-STE100 Simplified Technical English.
+
+## Herdr check (session start)
+
+Herdr (https://herdr.dev/) runs agents from different harnesses in terminal panes. It is not a harness. The result of this check does not change the host harness, the lineup, or the delegation rules. It selects the Herdr rules in "Worktrees".
+
+- The main agent runs this check one time, before other work. This is an exception to the rule that the main agent runs no commands. Subagents skip it.
+
+  ```sh
+  if [ "${HERDR_ENV:-}" = 1 ]; then
+    echo "herdr pane: ${HERDR_PANE_ID:-unknown}"
+    herdr agent list
+  else
+    echo "not in herdr"
+  fi
+  ```
+
+- Live: the command prints a pane ID and `herdr agent list` succeeds. Tell the user the pane ID and the other agents in the list, with their status.
+- Not in Herdr: tell the user in one line, then continue the work. Do not run other `herdr` commands.
+- In a Herdr pane, but `herdr agent list` fails: show the error, then continue the work without Herdr. Do not start, restart, or stop the Herdr server.
+- In T3, T3 stays the host harness, even if `HERDR_ENV` is `1`. The T3 process can inherit this variable from a Herdr pane.
+- A running Herdr server does not prove that this session is in Herdr. Use only `HERDR_ENV` for that decision.
+- Before you control Herdr panes or agents, load the `herdr` skill. If it is not installed, run `herdr --skill` and follow its output. Control them only when the user asks for it. The worktree commands in "Worktrees" follow the approval rules there.
 
 ## Worktrees
 
@@ -27,6 +50,26 @@ All harnesses:
 - These are not new threads under this rule: subagents, `delegate_task` child threads, and scheduled tasks that the user asked for.
 - When agents use the same checkout, run them sequentially, or split work by files so they don't collide.
 - Never remove worktrees silently. When a thread is finished, offer to remove its worktree through Session cleanup, after approval.
+
+Herdr (this session is in a Herdr pane, and the host harness is not T3):
+
+- Use one worktree for each task, not for each agent. All agents on the task work in the same Herdr worktree workspace.
+- These rules replace the rules under "Other harnesses (not T3)" that conflict with them. The "Monorepos (not T3)" rules still apply.
+- The lead agent is the main agent that got the task from the user. Only the lead agent creates, opens, or removes the worktree. It runs these `herdr` and read-only Git commands itself.
+- First, find out if the checkout is a linked worktree. Run `git rev-parse --path-format=absolute --git-dir --git-common-dir`. If the two paths are different, it is a linked worktree. Use it, and do not create another.
+- If the two paths are the same, this is the project checkout. Read-only work can continue there. Before the first edit, ask the user for approval to create a worktree.
+- After approval, run `git fetch origin`. Make sure that the branch name is new, because Herdr ignores `--base` for an existing branch. Then run:
+
+  ```sh
+  herdr worktree create --cwd <project-checkout> --branch <type>/<short-slug> --base origin/<default> --no-focus
+  ```
+
+- Read the worktree path, the workspace ID, and the root pane ID from the output. Give the absolute path to every agent on the task. Start new agents in panes of that workspace.
+- The new branch tracks `origin/<default>`. For the first approved push, use `git push -u origin <branch>`. Never use a bare `git push` before that.
+- Do not let a harness create its own worktree for the same task. For example, do not use `claude --worktree` or `isolation: "worktree"`.
+- Before two agents edit at the same time, split the work by files. If you cannot split it, run them sequentially. Do not add a worktree without approval.
+- Remove the worktree only through Session cleanup. First, make sure that no agent in the workspace is `working` or `blocked`. Then run `herdr worktree remove --workspace <workspace-id>`. This command keeps the branch.
+- Use `--force` only when the user approves the loss of the uncommitted changes. Never use `herdr workspace close --group`.
 
 Other harnesses (not T3):
 
@@ -110,7 +153,7 @@ Antigravity CLI (`agy`) has no fixed lineup. Use the models that the user config
 ## Git and branches
 
 - The first subagent runs the minimal Git checks (status, existing worktrees, base revision, repo instructions) in the thread's checkout. Outside T3, it does not create a worktree.
-- Outside T3, when the harness gave this thread a worktree, the first subagent checks the base:
+- Outside T3, when the harness or Herdr gave this thread a new worktree, the first subagent checks the base:
   - Run `git fetch origin`. If the fetch fails or there is no `origin`, stop and ask the user.
   - Find the default branch with `git symbolic-ref --short refs/remotes/origin/HEAD`. The output is `origin/<default>`.
   - Run `git rev-list --left-right --count origin/<default>...HEAD`. If both counts are `0`, the base is correct.
