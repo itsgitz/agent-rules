@@ -8,6 +8,7 @@ Shared global agent instructions in [`AGENTS.md`](AGENTS.md): the main agent pla
 - Models and effort: session model and reasoning choices need explicit approval; no silent fallback or substitution.
 - Concurrency: main agent chooses sequential or parallel for independent work within user constraints and resources; heavy tasks run sequentially on low-spec machines with one heavy job by default.
 - Safety: built-in T3 worktree behavior, one worktree per thread in other harnesses, and Conventional Commits; sensitive actions need approval.
+- Herdr: session check, worktree rules, and lineup for workers in Herdr panes.
 - Verification: evidence-based review with explicit failure, retry, and done criteria.
 - Cleanup: limited to the currently running session and its subagents, by inventory table and approval.
 
